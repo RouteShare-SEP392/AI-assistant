@@ -77,9 +77,16 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai-assistant"
           docker tag routeshare-assistant:ci "$image:$GITHUB_SHA"
-          docker push "$image:$GITHUB_SHA"
-          reference=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")
-          digest=${reference#"$image@"}
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          if push_output=$(docker push "$image:$GITHUB_SHA" 2>&1); then
+            printf '%s\n' "$push_output"
+          else
+            printf '%s\n' "$push_output" >&2
+            exit 1
+          fi
+          digest=$(awk -v tag="$GITHUB_SHA:" '$1 == tag && $2 == "digest:" { print $3 }' <<< "$push_output")
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Could not read the published digest for $image:$GITHUB_SHA" >&2
+            exit 1
+          fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published $image@$digest" >> "$GITHUB_STEP_SUMMARY"
