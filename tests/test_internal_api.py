@@ -10,8 +10,8 @@ from assistant_api import app, interpret_turn, lifespan
 
 
 class InternalApiTests(unittest.IsolatedAsyncioTestCase):
-    def test_only_exposes_the_internal_interpretation_route(self):
-        self.assertEqual({route.path for route in app.routes}, {"/internal/v1/interpret"})
+    def test_only_exposes_internal_routes(self):
+        self.assertEqual({route.path for route in app.routes}, {"/internal/v1/interpret", "/health/ready"})
 
     async def test_requires_service_secret_at_startup(self):
         for secret in ("", "short"):
