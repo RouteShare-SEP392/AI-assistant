@@ -16,9 +16,14 @@ async def lifespan(app: FastAPI):
     if len(secret.strip()) < 32:
         raise ValueError("ASSISTANT_INTERNAL_SECRET must contain at least 32 characters")
     app.state.internal_secret = secret
-    model_key = os.getenv("OPENAI_API_KEY", "").strip()
+    base_url = os.getenv("ASSISTANT_BASE_URL", "").strip()
+    key_name = "API_KEY" if base_url else "OPENAI_API_KEY"
+    model_key = os.getenv(key_name, "").strip()
     model = os.getenv("ASSISTANT_MODEL", "").strip()
-    app.state.provider = OpenAiInterpreter(model_key, model) if model_key and model else None
+    app.state.provider = (
+        OpenAiInterpreter(model_key, model, base_url or "https://api.openai.com/v1")
+        if model_key and model else None
+    )
     yield
 
 

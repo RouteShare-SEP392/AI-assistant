@@ -15,6 +15,22 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(result.patch, {"destinationText": "Biên Hòa", "seatsNeeded": 2})
         provider.assert_not_called()
 
+    def test_search_with_pickup_and_time_uses_provider(self):
+        context = self.context(
+            "Tìm 1 ghế đi nhà văn hóa sinh viên thủ đức, đón ở FPT university HCM 7h30 ngày mai"
+        )
+        patch = {
+            "pickupText": "FPT university HCM",
+            "destinationText": "nhà văn hóa sinh viên thủ đức",
+            "departureText": "2026-11-26T07:30+07:00",
+            "seatsNeeded": 1,
+        }
+        provider = Mock(return_value={
+            "status": "INTERPRETED", "intent": "SEARCH_TRIPS", "patch": patch,
+        })
+        self.assertEqual(interpret(context, provider).patch, patch)
+        provider.assert_called_once_with(context)
+
     def test_complex_edit_uses_provider_once(self):
         context = self.context("Dời trễ hơn một tiếng, chỉ còn một ghế",
                                activeIntent="SEARCH_TRIPS")
@@ -38,6 +54,15 @@ class InterpretationTests(unittest.TestCase):
         provider = Mock(return_value={"status": "AMBIGUOUS", "reason": "AMBIGUOUS_PICKUP"})
         result = interpret(self.context("Ngay cổng chợ nha", pendingField="PICKUP"), provider)
         self.assertEqual(result.reason, "AMBIGUOUS_PICKUP")
+
+    def test_app_help_accepts_only_known_topics(self):
+        context = self.context("Ứng dụng này có giống dịch vụ gọi xe thông thường không?")
+        provider = Mock(return_value={
+            "status": "INTERPRETED", "intent": "APP_HELP", "helpTopic": "OVERVIEW",
+        })
+        self.assertEqual(interpret(context, provider).helpTopic, "OVERVIEW")
+        provider.return_value["helpTopic"] = "ADMIN_SECRET"
+        self.assertEqual(interpret(context, provider).status, "UNAVAILABLE")
 
     def test_off_topic_and_missing_provider(self):
         provider = Mock()
