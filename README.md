@@ -20,14 +20,17 @@ $env:ASSISTANT_INTERNAL_SECRET = '<giá trị dev vừa tạo>'
 npm run start:dev
 ```
 
-4. Trong terminal ở repo AI-assistant, cấu hình cùng bí mật. Khi muốn thử câu tự do ngoài parser, cấu hình thêm `OPENAI_API_KEY` và `ASSISTANT_MODEL` chỉ trong terminal FastAPI. Cài thư viện rồi chạy FastAPI trên máy dev.
+4. Trong repo AI-assistant, sao chép `.env.example` thành `.env` nếu chưa có. Đặt cùng giá trị `ASSISTANT_INTERNAL_SECRET` như Backend. Khi muốn thử câu tự do ngoài parser, điền thêm `OPENAI_API_KEY` và `ASSISTANT_MODEL` vào file này.
 
 ```powershell
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
-$env:ASSISTANT_INTERNAL_SECRET = '<cùng giá trị dev>'
-.venv/Scripts/python.exe -m uvicorn assistant_api:app --host 127.0.0.1 --port 8100
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Điền ASSISTANT_INTERNAL_SECRET vào .env trước khi chạy.
+.\start.ps1
 ```
+
+Chạy `.\start.ps1` cho các lần sau. Lệnh dùng Python trong `.venv`, nạp `.env` của repo và chạy trên `127.0.0.1:8100`.
 
 5. Khởi động Mobile với cấu hình GraphQL đang dùng, đăng nhập rồi mở **Trợ lý AI**. Thử gửi **Tìm hai ghế đi Biên Hòa**, **Ở Bến Thành**, chọn địa điểm trên các thẻ, rồi nhập **8 giờ sáng mai**. Khi đủ tiêu chí, chat hiển thị kết quả Backend hoặc báo chưa có chuyến phù hợp. Nút **Sửa tiêu chí** đưa con trỏ về ô nhập.
 

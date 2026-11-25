@@ -1,4 +1,4 @@
 fastapi>=0.115,<1
+pydantic>=2,<3
 uvicorn>=0.34,<1
-redis>=6,<8
-PyJWT[crypto]>=2.10,<3
+python-dotenv>=1,<2
