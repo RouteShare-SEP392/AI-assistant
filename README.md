@@ -41,3 +41,13 @@ Chạy `.\start.ps1` cho các lần sau. Lệnh dùng Python trong `.venv`, nạ
 ```
 
 Kết quả chuyến phụ thuộc dữ liệu local và dịch vụ địa điểm của Backend. Giá chỉ xuất hiện khi Backend trả ước tính.
+
+## Production deployment
+
+Main CI publishes the tested image to GHCR and automatically deploys its digest to EC2 through `RouteShareDeployAssistant`. Pull requests run validation without deploying.
+
+Before merging the workflow, install the EC2 files, SSM document and runtime parameters described in the [Backend rollout guide](https://github.com/RouteShare-SEP392/Backend/blob/main/deploy/SETUP.md#ai-assistant-rollout). In this repository, create a GitHub Actions environment named `production`, restrict it to the `main` branch and configure `EC2_INSTANCE_ID` and `AWS_DEPLOY_ROLE_ARN` as environment variables. A required reviewer on the environment pauses deployment for approval.
+
+Use an AWS OIDC role with audience `sts.amazonaws.com` and subject `repo:RouteShare-SEP392/AI-assistant:environment:production`. Scope `ssm:SendCommand` to the `RouteShareDeployAssistant` document and the production EC2 instance. Grant `ssm:GetCommandInvocation` in `ap-southeast-1` so the job can verify the deployment result. The EC2 instance role retains access to runtime parameters.
+
+The Backend manual deployment workflow remains available for redeploying or rolling back to a known commit and digest.

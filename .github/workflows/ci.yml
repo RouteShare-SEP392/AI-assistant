@@ -90,3 +90,77 @@ jobs:
           fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "Published $image@$digest" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy assistant to EC2
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.image.outputs.digest != ''
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 16
+    concurrency:
+      group: routeshare-assistant-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-southeast-1
+      AWS_PAGER: ""
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - name: Check release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          main_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$GITHUB_SHA" != "$main_commit" ]]; then
+            echo "Skipping deployment because main has advanced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ ! "$INSTANCE_ID" =~ ^i-([0-9a-f]{8}|[0-9a-f]{17})$ ||
+                ! "$DEPLOY_ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/[[:graph:]]+$ ||
+                ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Check EC2_INSTANCE_ID, AWS_DEPLOY_ROLE_ARN and the published image digest."
+            exit 1
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.release.outputs.current == 'true'
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy published digest through SSM
+        if: steps.release.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          params=$(jq -cn --arg rev "$GITHUB_SHA" --arg digest "${DIGEST#sha256:}" \
+            '{ReleaseCommit:[$rev],ImageDigest:[$digest]}')
+          command_id=$(aws ssm send-command --document-name RouteShareDeployAssistant \
+            --document-version 1 --instance-ids "$INSTANCE_ID" --timeout-seconds 120 \
+            --parameters "$params" --query 'Command.CommandId' --output text)
+          echo "SSM command: $command_id · Commit: $GITHUB_SHA · Digest: $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+          error_log=$(mktemp)
+          trap 'rm -f "$error_log"' EXIT
+          deadline=$((SECONDS + 780))
+          while (( SECONDS < deadline )); do
+            if status=$(aws ssm get-command-invocation --command-id "$command_id" \
+              --instance-id "$INSTANCE_ID" --query Status --output text 2>"$error_log"); then
+              case "$status" in
+                Success) echo "Deployment succeeded" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+                Pending|InProgress|Delayed|Cancelling) ;;
+                *) echo "::error::SSM deployment ended with status $status"; exit 1 ;;
+              esac
+            elif ! grep -q InvocationDoesNotExist "$error_log"; then
+              echo "::error::Unable to read SSM command status"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::Timed out waiting for SSM deployment"
+          exit 1
