@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!requirements.txt
+!assistant_api.py
+!interpretation.py
+!openai_provider.py

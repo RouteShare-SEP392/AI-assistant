@@ -30,6 +30,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.get("/health/ready")
+async def readiness():
+    return {"status": "ok"}
+
+
 @app.post("/internal/v1/interpret", response_model=Interpretation, response_model_exclude_none=True)
 async def interpret_turn(request: Request):
     secret = request.app.state.internal_secret
