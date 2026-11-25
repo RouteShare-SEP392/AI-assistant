@@ -1,0 +1,4 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+redis>=6,<8
+PyJWT[crypto]>=2.10,<3

@@ -1,0 +1,48 @@
+import unittest
+from unittest.mock import Mock
+
+from interpretation import Context, Interpretation, interpret
+
+
+class InterpretationTests(unittest.TestCase):
+    def context(self, text, **extra):
+        return Context(text=text, vietnamNow="2026-11-25T08:00:00+07:00", **extra)
+
+    def test_simple_search_skips_provider(self):
+        provider = Mock()
+        result = interpret(self.context("Tìm hai ghế đi Biên Hòa"), provider)
+        self.assertEqual(result.status, "INTERPRETED")
+        self.assertEqual(result.patch, {"destinationText": "Biên Hòa", "seatsNeeded": 2})
+        provider.assert_not_called()
+
+    def test_complex_edit_uses_provider_once(self):
+        context = self.context("Dời trễ hơn một tiếng, chỉ còn một ghế",
+                               activeIntent="SEARCH_TRIPS")
+        provider = Mock(return_value={
+            "status": "INTERPRETED", "intent": "SEARCH_TRIPS",
+            "patch": {"departureShiftMinutes": 60, "seatsNeeded": 1},
+        })
+        result = interpret(context, provider)
+        self.assertEqual(result.patch["departureShiftMinutes"], 60)
+        provider.assert_called_once_with(context)
+
+    def test_untrusted_action_or_invalid_patch_is_unavailable(self):
+        for patch in [{"bookingId": "abc"}, {"seatsNeeded": 9}, {"seatsNeeded": "2"}]:
+            provider = Mock(return_value={
+                "status": "INTERPRETED", "intent": "SEARCH_TRIPS", "patch": patch,
+            })
+            self.assertEqual(interpret(self.context("Xin chuyển sang chuyến tiếp theo"), provider),
+                             Interpretation(status="UNAVAILABLE"))
+
+    def test_ambiguous_pickup_remains_ambiguous(self):
+        provider = Mock(return_value={"status": "AMBIGUOUS", "reason": "AMBIGUOUS_PICKUP"})
+        result = interpret(self.context("Ngay cổng chợ nha", pendingField="PICKUP"), provider)
+        self.assertEqual(result.reason, "AMBIGUOUS_PICKUP")
+
+    def test_off_topic_and_missing_provider(self):
+        provider = Mock()
+        self.assertEqual(interpret(self.context("Viết giúp tôi một bài luận"), provider).status,
+                         "OUT_OF_SCOPE")
+        provider.assert_not_called()
+        self.assertEqual(interpret(self.context("Cho tôi ghé bên cổng sau"), None).status,
+                         "UNAVAILABLE")
