@@ -31,6 +31,19 @@ class Draft(BaseModel):
     departureShiftMinutes: Annotated[int, Field(ge=-1440, le=1440)] | None = None
 
 
+class PublicationPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    origin: PlaceText | None = None
+    destination: PlaceText | None = None
+    departure: Annotated[str, Field(pattern=r"^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$")] | None = None
+    vehicle: PlaceText | None = None
+    seats: Annotated[int, Field(ge=1, le=8)] | None = None
+    rate: Annotated[int, Field(gt=0, le=1000000)] | None = None
+    approval: Literal["MANUAL", "AUTOMATIC"] | None = None
+    luggage: Literal["NONE", "SMALL", "MEDIUM", "LARGE"] | None = None
+    notes: Annotated[str, Field(max_length=500)] | None = None
+
+
 class ResultReference(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     number: Annotated[int, Field(ge=1, le=10)]
@@ -50,6 +63,7 @@ class Context(BaseModel):
     activeIntent: Intent | None = None
     pendingField: PendingField | None = None
     draft: Draft = Field(default_factory=Draft)
+    publicationDraft: PublicationPatch | None = None
     vietnamNow: str = Field(max_length=35)
     currentResults: list[ResultReference] = Field(default_factory=list, max_length=10)
     recentUserTurns: list[Annotated[str, Field(max_length=250)]] = Field(default_factory=list, max_length=3)
@@ -71,10 +85,13 @@ class Interpretation(BaseModel):
     helpTopic: HelpTopic | None = None
     resultQuestion: ResultQuestion | None = None
     patch: dict = Field(default_factory=dict)
+    publicationPatch: PublicationPatch | None = None
     reason: Literal["AMBIGUOUS_INTENT", "AMBIGUOUS_PICKUP", "AMBIGUOUS_DESTINATION", "AMBIGUOUS_TIME"] | None = None
 
     @model_validator(mode="after")
     def validate_outcome(self):
+        if self.publicationPatch is not None and (self.status != "INTERPRETED" or self.intent != "PUBLISH_TRIP"):
+            raise ValueError("Publication details require PUBLISH_TRIP")
         if (self.resultQuestion is not None) != (self.status == "INTERPRETED" and self.intent == "RESULT_DETAILS"):
             raise ValueError("Result question requires RESULT_DETAILS")
         if self.helpTopic is not None and (self.status != "INTERPRETED" or self.intent != "APP_HELP"):
@@ -137,7 +154,7 @@ def parse(context: Context) -> Interpretation | None:
 
 
 def interpret(context: Context, provider: Callable | None) -> Interpretation:
-    parsed = parse(context)
+    parsed = None if context.activeIntent == "PUBLISH_TRIP" else parse(context)
     if parsed is not None:
         return parsed
     if provider is not None:
