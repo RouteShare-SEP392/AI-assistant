@@ -45,8 +45,8 @@ sequenceDiagram
     else Lượt mới
         opt Cần diễn giải câu tự do
             N->>F: Văn bản và ngữ cảnh cần thiết
-            F->>F: Kiểm tra khóa, payload và chạy parser
-            opt Parser chưa nhận diện
+            F->>F: Kiểm tra khóa, payload và chọn phương thức diễn giải
+            opt Đang soạn chuyến hoặc parser chưa nhận diện
                 F->>L: Yêu cầu JSON theo hợp đồng diễn giải
                 L-->>F: Kết quả diễn giải
             end
@@ -197,6 +197,8 @@ flowchart LR
     Ready -->|"Có"| Save["Ghi nhận digest đang chạy"]
     Ready -->|"Không"| Rollback["Thử khôi phục bản healthy trước đó"]
 ```
+
+Khi hợp đồng diễn giải thay đổi, triển khai FastAPI hỗ trợ payload mới trước Backend. Sau đó phát hành Mobile nếu schema GraphQL có trường mới.
 
 PR chạy kiểm tra và build thử. Sau khi image được publish trên `main`, job deploy tự gọi SSM và đợi kết quả. GitHub Environment `production` giới hạn deploy từ `main` và cấp hai biến `EC2_INSTANCE_ID`, `AWS_DEPLOY_ROLE_ARN`. Nếu environment có reviewer, job chờ duyệt theo cấu hình đó.
 
