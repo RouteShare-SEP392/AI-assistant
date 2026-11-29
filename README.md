@@ -110,7 +110,7 @@ flowchart TD
 3. **Xem trước.** Nghiệp vụ đăng chuyến tính tuyến, giờ đến và kiểm tra điều kiện đăng, số ghế, đơn giá, lịch tài xế và phương tiện. Bản xem trước lưu theo chủ tài khoản trong Redis trong 10 phút. App dùng bản đồ Goong và lịch trình từ dữ liệu Backend trả về.
 4. **Xác nhận.** Nút xác nhận gửi ID bản xem trước qua GraphQL. Backend khóa theo ID của lần đăng, kiểm tra lại bằng nghiệp vụ đăng chuyến và ghi PostgreSQL trong giao dịch. Gửi lại cùng xác nhận trả về chuyến đã lưu, kể cả sau khi Redis hết hạn. App mở chi tiết bằng ID thật sau khi nhận kết quả.
 
-Chat hỗ trợ chuyến lẻ, hành lý và ghi chú. Sử dụng màn hình đăng thủ công khi cần thêm điểm nghỉ hoặc tạo lịch định kỳ.
+Chat hỗ trợ chuyến lẻ, hành lý và ghi chú. Tài xế có thể mở lại bản nháp hoặc chọn điểm nghỉ trên bản đồ ở màn hình xem trước. Backend kiểm tra điểm nghỉ so với tuyến gốc và tính lại lịch trình trước khi tài xế xác nhận. Chuyến định kỳ dùng luồng đăng riêng.
 
 ## Ngữ cảnh, quyền và giới hạn của mô hình
 
@@ -141,7 +141,7 @@ FastAPI kiểm tra khóa trước khi đọc payload. Khóa thiếu hoặc sai t
 | `OUT_OF_SCOPE` | Hướng người dùng về chức năng RouteShare được hỗ trợ. |
 | `UNAVAILABLE` | Báo chưa diễn giải được lượt đó. Các thao tác có cấu trúc và câu parser nhận diện vẫn có thể dùng. |
 
-Một tiến trình FastAPI giới hạn tối đa **4 lượt gọi LLM đồng thời**. Provider có timeout **10 giây**, và NestJS giới hạn request tới FastAPI ở **12 giây**. Dữ liệu gửi sang FastAPI và LLM phục vụ diễn giải câu nói. JWT, kết quả đọc lịch sử và thông tin xác thực dịch vụ không được đưa vào prompt.
+Một tiến trình FastAPI giới hạn tối đa **4 lượt gọi LLM đồng thời**. FastAPI đặt timeout I/O **20 giây** khi gọi provider. NestJS giới hạn toàn bộ request tới FastAPI ở **24 giây**. Phiên giữ quyền xử lý lượt trong **45 giây** để có thời gian kiểm tra nghiệp vụ và ghi kết quả sau khi nhận diễn giải. Dữ liệu gửi sang FastAPI và LLM phục vụ diễn giải câu nói. JWT, kết quả đọc lịch sử và thông tin xác thực dịch vụ không được đưa vào prompt.
 
 ## Chạy local
 

@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Callable
 from datetime import datetime
@@ -160,6 +161,8 @@ def interpret(context: Context, provider: Callable | None) -> Interpretation:
     if provider is not None:
         try:
             return Interpretation.model_validate(provider(context))
-        except (ValidationError, ValueError, TypeError, KeyError, IndexError, URLError, TimeoutError):
-            pass
+        except (ValidationError, ValueError, TypeError, KeyError, IndexError, URLError, TimeoutError) as error:
+            logging.getLogger("uvicorn.error").warning("Assistant interpretation failed (%s)", type(error).__name__)
+    else:
+        logging.getLogger("uvicorn.error").warning("Assistant model provider is not configured")
     return Interpretation(status="UNAVAILABLE")

@@ -72,7 +72,7 @@ class OpenAiInterpreter:
             self.endpoint, data=json.dumps(body).encode(),
             headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"},
         )
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=20) as response:
             choice = json.loads(response.read(32768))["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise ValueError("Incomplete interpretation")
