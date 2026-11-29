@@ -15,6 +15,22 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(result.patch, {"destinationText": "Biên Hòa", "seatsNeeded": 2})
         provider.assert_not_called()
 
+    def test_publication_turn_is_interpreted_by_provider(self):
+        context = self.context(
+            "Sáng 1/12/2026 mình lái xe từ Công viên Gia Định đến Quảng trường Lâm Viên. Mình khởi hành lúc 7 giờ.",
+            activeIntent="PUBLISH_TRIP",
+        )
+        provider = Mock(return_value={
+            "status": "INTERPRETED", "intent": "PUBLISH_TRIP",
+            "publicationPatch": {
+                "origin": "Công viên Gia Định", "destination": "Quảng trường Lâm Viên",
+                "departure": "01/12/2026 07:00",
+            },
+        })
+        result = interpret(context, provider)
+        provider.assert_called_once_with(context)
+        self.assertEqual(result.publicationPatch.departure, "01/12/2026 07:00")
+
     def test_search_with_pickup_and_time_uses_provider(self):
         context = self.context(
             "Tìm 1 ghế đi nhà văn hóa sinh viên thủ đức, đón ở FPT university HCM 7h30 ngày mai"

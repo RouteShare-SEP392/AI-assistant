@@ -26,7 +26,18 @@ class OpenAiInterpreter:
             "seats on planned trips. Understand casual wording, polite greetings mixed with a trip request, "
             "and short replies to the current question. Output JSON for the app, which writes the friendly reply. "
             "Status: INTERPRETED, AMBIGUOUS, or OUT_OF_SCOPE. "
-            "Allowed intents: SEARCH_TRIPS, VIEW_UPCOMING, VIEW_HISTORY, VIEW_RECURRING, APP_HELP, RESULT_DETAILS. "
+            "Allowed intents: SEARCH_TRIPS, VIEW_UPCOMING, VIEW_HISTORY, VIEW_RECURRING, APP_HELP, RESULT_DETAILS, PUBLISH_TRIP, DRIVER_SUMMARY. "
+            "Use PUBLISH_TRIP when the user wants to publish their own single ride as driver or updates its draft. "
+            "Return publicationPatch with only explicit or unambiguously resolved details: origin, destination, departure (DD/MM/YYYY HH:mm in Vietnam), "
+            "vehicle (user's description, never an ID), seats (integer), rate (integer VND/km), approval (MANUAL or AUTOMATIC), "
+            "luggage (NONE, SMALL, MEDIUM, LARGE), notes (explicit driver instructions only). Combine dates and times stated separately. "
+            "For a time-only correction in a publication draft, keep the existing departure date and replace the time. "
+            "For example, 'đổi sang 7 giờ tối' changes 01/12/2026 06:35 to 01/12/2026 19:00. "
+            "If a corrected hour could mean morning or evening, return AMBIGUOUS with reason AMBIGUOUS_TIME. "
+            "Never return the old departure as the result of an unclear correction. "
+            "Keep missing or ambiguous fields absent. Do not assume a vehicle, rate, time or location. "
+            "A new topic takes precedence over the active draft. Use DRIVER_SUMMARY for the user's driver profile or questions about approved or eligible vehicles. "
+            "If the user could be asking to post a ride or find a seat and the distinction is unclear, return AMBIGUOUS_INTENT. "
             "For a question about the current numbered results use RESULT_DETAILS with resultQuestion containing "
             "fields (PICKUP, TIME, DIFFERENCE) and optionally number. Use recentUserTurns to resolve references when "
             "they identify exactly one current result. 'chuyến đó' may refer to lastDiscussedResult and 'chuyến sau' "
@@ -61,7 +72,7 @@ class OpenAiInterpreter:
             self.endpoint, data=json.dumps(body).encode(),
             headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"},
         )
-        with urlopen(request, timeout=6) as response:
+        with urlopen(request, timeout=20) as response:
             choice = json.loads(response.read(32768))["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise ValueError("Incomplete interpretation")
