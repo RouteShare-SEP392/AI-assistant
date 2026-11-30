@@ -84,6 +84,7 @@ class Interpretation(BaseModel):
     status: Literal["INTERPRETED", "AMBIGUOUS", "OUT_OF_SCOPE", "UNAVAILABLE"]
     intent: Intent | None = None
     helpTopic: HelpTopic | None = None
+    scopeReply: Annotated[str, Field(min_length=1, max_length=320)] | None = None
     resultQuestion: ResultQuestion | None = None
     patch: dict = Field(default_factory=dict)
     publicationPatch: PublicationPatch | None = None
@@ -91,6 +92,8 @@ class Interpretation(BaseModel):
 
     @model_validator(mode="after")
     def validate_outcome(self):
+        if self.scopeReply is not None and (self.status != "OUT_OF_SCOPE" or not self.scopeReply.strip()):
+            raise ValueError("Scope replies require OUT_OF_SCOPE")
         if self.publicationPatch is not None and (self.status != "INTERPRETED" or self.intent != "PUBLISH_TRIP"):
             raise ValueError("Publication details require PUBLISH_TRIP")
         if (self.resultQuestion is not None) != (self.status == "INTERPRETED" and self.intent == "RESULT_DETAILS"):
@@ -124,8 +127,6 @@ def parse(context: Context) -> Interpretation | None:
     }
     if text in direct:
         return Interpretation(status="INTERPRETED", intent=direct[text])
-    if re.fullmatch(r"(?:viết|soạn)(?: giúp)?(?: tôi| mình)? (?:một )?(?:bài luận|cv|bài văn)", text):
-        return Interpretation(status="OUT_OF_SCOPE")
     search = re.fullmatch(
         rf"(?:tìm|tìm chuyến|tìm cho tôi)(?:\s+(?P<seats>[1-4]|một|hai|ba|bốn)\s+ghế)?\s+đi\s+(?P<destination>{PLACE})",
         context.text, re.IGNORECASE,

@@ -81,9 +81,12 @@ class InterpretationTests(unittest.TestCase):
         self.assertEqual(interpret(context, provider).status, "UNAVAILABLE")
 
     def test_off_topic_and_missing_provider(self):
-        provider = Mock()
-        self.assertEqual(interpret(self.context("Viết giúp tôi một bài luận"), provider).status,
-                         "OUT_OF_SCOPE")
-        provider.assert_not_called()
+        reply = "Mình chưa thể giúp viết bài luận. Mình có thể giúp bạn tìm chuyến hoặc đăng chuyến lẻ trên RouteShare."
+        provider = Mock(return_value={"status": "OUT_OF_SCOPE", "scopeReply": reply})
+        context = self.context("Viết giúp tôi một bài luận")
+        result = interpret(context, provider)
+        self.assertEqual(result.status, "OUT_OF_SCOPE")
+        self.assertEqual(result.scopeReply, reply)
+        provider.assert_called_once_with(context)
         self.assertEqual(interpret(self.context("Cho tôi ghé bên cổng sau"), None).status,
                          "UNAVAILABLE")
