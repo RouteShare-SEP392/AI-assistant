@@ -17,7 +17,9 @@ EXTRA_TRIP_CRITERIA = re.compile(
 
 Intent = Literal["SEARCH_TRIPS", "VIEW_UPCOMING", "VIEW_HISTORY", "VIEW_RECURRING", "APP_HELP", "RESULT_DETAILS", "PUBLISH_TRIP", "DRIVER_SUMMARY"]
 HelpTopic = Literal["OVERVIEW", "BOOKING", "APPROVAL", "RECURRING", "COST_SHARING",
-                    "PLATFORM_FEE", "SEARCH_RADIUS", "STOP_WAIT", "DEPARTURE_LEAD", "UNKNOWN"]
+                    "PLATFORM_FEE", "SEARCH_RADIUS", "STOP_WAIT", "DEPARTURE_LEAD",
+                    "DRIVER_ONBOARDING", "DRIVER_PUBLISHING", "DRIVER_FEE_BALANCE",
+                    "DRIVER_FEE_TOPUP", "UNKNOWN"]
 PendingField = Literal["PICKUP", "DESTINATION", "DEPARTURE", "SEATS"]
 PlaceText = Annotated[str, Field(min_length=1, max_length=120)]
 SlotText = Annotated[str, Field(min_length=1, max_length=100)]
