@@ -8,6 +8,22 @@ class InterpretationTests(unittest.TestCase):
     def context(self, text, **extra):
         return Context(text=text, vietnamNow="2026-11-25T08:00:00+07:00", **extra)
 
+    def test_driver_help_topics_accepted_during_publication_draft(self):
+        for text, topic in (
+            ("Làm sao để được duyệt tài xế?", "DRIVER_ONBOARDING"),
+            ("Đăng chuyến cần những gì?", "DRIVER_PUBLISHING"),
+            ("Ví phải còn bao nhiêu?", "DRIVER_FEE_BALANCE"),
+            ("Nạp ví ở đâu?", "DRIVER_FEE_TOPUP"),
+        ):
+            with self.subTest(topic=topic):
+                context = self.context(text, activeIntent="PUBLISH_TRIP")
+                provider = Mock(return_value={
+                    "status": "INTERPRETED", "intent": "APP_HELP", "helpTopic": topic,
+                })
+                result = interpret(context, provider)
+                self.assertEqual(result.helpTopic, topic)
+                self.assertIsNone(result.publicationPatch)
+
     def test_simple_search_skips_provider(self):
         provider = Mock()
         result = interpret(self.context("Tìm hai ghế đi Biên Hòa"), provider)
