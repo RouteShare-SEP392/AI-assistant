@@ -1,8 +1,11 @@
 import json
+from contextvars import ContextVar
 from threading import BoundedSemaphore
 from urllib.request import Request, urlopen
 
 from interpretation import Context
+
+request_usage: ContextVar[dict | None] = ContextVar("request_usage", default=None)
 
 
 class OpenAiInterpreter:
@@ -81,8 +84,24 @@ class OpenAiInterpreter:
             self.endpoint, data=json.dumps(body).encode(),
             headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"},
         )
+        usage = request_usage.get()
+        if usage is not None:
+            usage.update(source="model", model=self.model)
         with urlopen(request, timeout=20) as response:
-            choice = json.loads(response.read(32768))["choices"][0]
+            payload = json.loads(response.read(32768))
+        if usage is not None:
+            reported = payload.get("usage")
+            if isinstance(reported, dict):
+                for source, target in (("prompt_tokens", "inputTokens"), ("completion_tokens", "outputTokens")):
+                    count = reported.get(source)
+                    if type(count) is int and 0 <= count <= 2147483647:
+                        usage[target] = count
+                details = reported.get("prompt_tokens_details")
+                if isinstance(details, dict):
+                    count = details.get("cached_tokens")
+                    if type(count) is int and 0 <= count <= usage.get("inputTokens", -1):
+                        usage["cachedInputTokens"] = count
+        choice = payload["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise ValueError("Incomplete interpretation")
         return json.loads(choice["message"]["content"])

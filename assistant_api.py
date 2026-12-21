@@ -1,13 +1,14 @@
 import os
+import json
 from contextlib import asynccontextmanager
 from hmac import compare_digest
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from interpretation import Context, Interpretation, interpret
-from openai_provider import OpenAiInterpreter
+from openai_provider import OpenAiInterpreter, request_usage
 
 
 @asynccontextmanager
@@ -36,7 +37,7 @@ async def readiness():
 
 
 @app.post("/internal/v1/interpret", response_model=Interpretation, response_model_exclude_none=True)
-async def interpret_turn(request: Request):
+async def interpret_turn(request: Request, response: Response = None):
     secret = request.app.state.internal_secret
     supplied = request.headers.get("x-assistant-service-key", "")
     if not compare_digest(supplied.encode("utf-8"), secret.encode("utf-8")):
@@ -50,4 +51,14 @@ async def interpret_turn(request: Request):
         context = Context.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "Nội dung yêu cầu không hợp lệ.") from None
-    return await run_in_threadpool(interpret, context, request.app.state.provider)
+    usage = {"source": "unknown"}
+    token = request_usage.set(usage)
+    try:
+        result = await run_in_threadpool(interpret, context, request.app.state.provider)
+        if usage["source"] == "unknown" and result.status != "UNAVAILABLE":
+            usage["source"] = "local"
+        if response is not None:
+            response.headers["x-assistant-usage"] = json.dumps(usage, ensure_ascii=True, separators=(",", ":"))
+        return result
+    finally:
+        request_usage.reset(token)
